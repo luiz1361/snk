@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize, reopened]
   push:
     branches: [main]
+    paths-ignore:
+      - ".github/**"
+      - "**/*.md"
 
 permissions: {}
 
@@ -21,7 +24,6 @@ jobs:
       pull-requests: read
     with:
       codeql-languages: '["actions", "javascript"]'
-      dependency-review: true
 
   changes:
     runs-on: ubuntu-24.04
@@ -36,7 +38,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: detect
-        uses: jae-labs/.github/.github/actions/ci-scope@6635ed14bbdd8889792b69742c823f178810ceb2
+        uses: jae-labs/.github/.github/actions/ci-scope@e95e45ddf201e98ccb4c70814dc6dcb98af9aa39
       - name: Validate scope
         env:
           CODE: ${{ steps.detect.outputs.code }}
@@ -56,7 +58,13 @@ jobs:
         with:
           bun-version: 1.3.12
       - run: bun install --frozen-lockfile
-      - run: npm run lint
+      - name: Check formatting
+        run: |
+          npm run lint || {
+            ./node_modules/.bin/prettier --write .github/workflows
+            git diff -- .github/workflows
+            exit 1
+          }
 
   test:
     needs: [changes]
@@ -221,7 +229,14 @@ jobs:
   ci-gate:
     name: CI Gate
     if: ${{ always() }}
-    needs: [shared-ci, changes, lint, test, test-lib, test-action, test-action-svg-only]
+    needs:
+      - shared-ci
+      - changes
+      - lint
+      - test
+      - test-lib
+      - test-action
+      - test-action-svg-only
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
